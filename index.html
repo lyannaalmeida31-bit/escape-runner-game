@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>The Last Guardian</title>
+  <style>
+    body { margin:0; background:#111; color:#fff; font-family:sans-serif; text-align:center; }
+    canvas { display:block; margin:20px auto; background:#000; border:2px solid #0ff; }
+    #story { color:#0ff; margin-bottom:10px; }
+  </style>
+</head>
+<body>
+  <h1>The Last Guardian</h1>
+  <p id="story">Escape the Void Armada! Collect magical orbs to conjure powers for your next run!</p>
+  <canvas id="gameCanvas" width="500" height="700"></canvas>
+  <p id="scoreText"></p>
+  <script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// Game variables
+let player = {x:220, y:600, width:40, height:40, speed:5};
+let enemy = {x:220, y:100, width:40, height:40, speed:2};
+let collectibles = [];
+let collectedOrbs = 0;
+let distance = 0;
+let gameOver = false;
+let superpower = null;
+let superpowerActive = false;
+let superpowerTimer = 0;
+
+// Spawn collectibles
+function spawnCollectible() {
+  const x = Math.random() * (canvas.width-20);
+  collectibles.push({x, y:-20, width:20, height:20});
+}
+
+// Draw functions
+function drawPlayer() {
+  ctx.fillStyle = superpowerActive && superpower==='shield' ? '#0ff' : '#0f0';
+  ctx.fillRect(player.x, player.y, player.width, player.height);
+}
+function drawEnemy() {
+  ctx.fillStyle = '#f00';
+  ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
+}
+function drawCollectibles() {
+  ctx.fillStyle = '#ff0';
+  collectibles.forEach(c => ctx.fillRect(c.x, c.y, c.width, c.height));
+}
+function drawScore() {
+  document.getElementById('scoreText').innerText = 
+    `Distance: ${distance} | Orbs Collected: ${collectedOrbs} | Next Power: ${superpower || 'None'}`;
+}
+
+// Game logic
+function update() {
+  if(gameOver) return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // Draw everything
+  drawPlayer();
+  drawEnemy();
+  drawCollectibles();
+  drawScore();
+
+  // Enemy follows player slowly
+  if(enemy.x < player.x) enemy.x += enemy.speed;
+  if(enemy.x > player.x) enemy.x -= enemy.speed;
+  if(enemy.y < player.y) enemy.y += enemy.speed;
+  if(enemy.y > player.y) enemy.y -= enemy.speed;
+
+  // Move collectibles down
+  collectibles.forEach((c,i)=> {
+    c.y += 3;
+    // Collect
+    if(c.x < player.x+player.width && c.x + c.width > player.x &&
+       c.y < player.y+player.height && c.y + c.height > player.y) {
+      collectibles.splice(i,1);
+      collectedOrbs++;
+    }
+  });
+
+  // Superpower timer
+  if(superpowerActive) {
+    superpowerTimer--;
+    if(superpowerTimer <=0) { superpowerActive=false; superpower=null; }
+    // Example: speed boost
+    if(superpower==='speed') player.speed=8;
+    else player.speed=5;
+  } else player.speed=5;
+
+  // Collision with enemy
+  if(player.x < enemy.x+enemy.width && player.x+player.width>enemy.x &&
+     player.y < enemy.y+enemy.height && player.y+player.height>enemy.y) {
+    if(superpower==='shield' && superpowerActive) {
+      superpowerActive=false;
+      superpower=null;
+      enemy.x = Math.random()*460;
+      enemy.y = 50;
+    } else {
+      gameOver=true;
+      setTimeout(()=>{ startNextRound(); },500);
+    }
+  }
+
+  distance++;
+  requestAnimationFrame(update);
+}
+
+// Controls
+document.addEventListener('keydown', e=>{
+  if(e.key==='ArrowLeft' && player.x>0) player.x -= player.speed;
+  if(e.key==='ArrowRight' && player.x<canvas.width-player.width) player.x += player.speed;
+  if(e.key==='ArrowUp' && player.y>0) player.y -= player.speed;
+  if(e.key==='ArrowDown' && player.y<canvas.height-player.height) player.y += player.speed;
+  if(e.key===' ' && superpower) { superpowerActive=true; superpowerTimer=200; }
+});
+
+// Spawn collectibles regularly
+setInterval(spawnCollectible,1000);
+
+// Start the first run
+update();
+
+// Next round / power selection
+function startNextRound() {
+  let choice = prompt(`Run Over! You collected ${collectedOrbs} orbs.\nChoose a superpower for next run: speed / shield / blast`);
+  if(choice==='speed' || choice==='shield' || choice==='blast') superpower=choice;
+  player.x=220; player.y=600;
+  enemy.x=220; enemy.y=100;
+  collectibles=[];
+  distance=0;
+  collectedOrbs=0;
+  gameOver=false;
+  update();
+}
+  </script>
+</body>
+</html>
